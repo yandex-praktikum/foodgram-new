@@ -1,0 +1,19 @@
+# Скопируйте в Dockerfile, когда Django-проект готов к compose.
+# Пути должны совпадать с docker-compose.yml: media → /app/media,
+# static_backend → /backend_static, gunicorn слушает 8000.
+
+FROM python:3.14-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install -r requirements.txt --no-cache-dir
+
+COPY . .
+RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
+
+CMD ["sh", "entrypoint.sh"]

@@ -1,0 +1,53 @@
+# Full stack — backend image: copy backend/Dockerfile.example → Dockerfile after Django is ready.
+# Prefer building images on the training VM (sprint 12 canon). Docker Hub is NOT required.
+
+volumes:
+  pg_data:
+  static_frontend:
+  static_backend:
+  media:
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend/
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - static_backend:/backend_static
+      - media:/app/media
+      # CSV/JSON для load_ingredients (путь в контейнере: /data)
+      - ./data:/data:ro
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend/
+    volumes:
+      - static_frontend:/app/result_build
+    restart: "no"
+
+  gateway:
+    build: ./infra/
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+      - frontend
+    volumes:
+      - static_frontend:/frontend_static:ro
+      - static_backend:/backend_static:ro
+      - media:/media:ro
+      - ./docs:/docs:ro
+    restart: unless-stopped
